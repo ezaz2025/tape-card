@@ -287,6 +287,10 @@ details p{margin:0;padding:0 2px 20px;color:var(--ink2);line-height:1.65;max-wid
 .wait-box .btn{width:100%;margin-top:22px}
 @media(min-width:520px){.wait-box .btn{width:auto;padding-left:40px;padding-right:40px}}
 .fine{font-size:13px;color:var(--muted);line-height:1.6;margin-top:16px}
+.wait-status{font-size:14.5px;line-height:1.55;margin:14px 0 0;min-height:1.4em}
+.wait-status.ok{color:var(--accent);font-weight:600}
+.wait-status.err{color:#d64541;font-weight:600}
+.btn[disabled]{opacity:.75;cursor:default}
 
 /* footer */
 footer{border-top:1px solid var(--line);padding:44px 0 182px}
@@ -686,7 +690,7 @@ footer{border-top:1px solid var(--line);padding:44px 0 182px}
   <div class="wrap">
     <div class="wait-box rv">
       <h2>Join the waitlist</h2>
-      <p class="sec-p" style="margin-left:auto;margin-right:auto">Leave your name and email to join the waitlist. Your name appears on the card at the top of this page, as it will show on your virtual card. The button opens an email with your details filled in — send it and you're on the list.</p>
+      <p class="sec-p" style="margin-left:auto;margin-right:auto">Leave your name and email to join the waitlist. Your name appears on the card at the top of this page, as it will show on your virtual card. Tap join and your spot is saved straight away — no email app, no extra steps.</p>
       <div class="field">
         <label for="nameInput">Name for the card</label>
         <input id="nameInput" type="text" maxlength="22" placeholder="Your name" autocomplete="name" value="Tapeout Builder">
@@ -704,8 +708,9 @@ footer{border-top:1px solid var(--line);padding:44px 0 182px}
           <option value="gold">Aurora Gold</option>
         </select>
       </div>
-      <a class="btn btn-main" id="reserveBtn" href="mailto:ffdetrox5@gmail.com?subject=Tape%20Card%20Waitlist">Send waitlist request</a>
-      <p class="fine">This opens your email app with a pre-filled message. Joining the waitlist costs nothing and no card is issued from this page.</p>
+      <button class="btn btn-main" id="reserveBtn" type="button">Join the waitlist</button>
+      <p class="wait-status" id="waitStatus" role="status" aria-live="polite"></p>
+      <p class="fine">Joining the waitlist costs nothing and no card is issued from this page.</p>
     </div>
   </div>
   <div class="sea-band" aria-hidden="true"><svg class="sb-back" viewBox="0 0 2880 220" preserveAspectRatio="none"><path d="M0 108 C240 58 480 158 720 108 C960 58 1200 158 1440 108 C1680 58 1920 158 2160 108 C2400 58 2640 158 2880 108 L2880 220 L0 220 Z"/></svg><svg class="sb-front" viewBox="0 0 2880 220" preserveAspectRatio="none"><path d="M0 128 C240 88 480 168 720 128 C960 88 1200 168 1440 128 C1680 88 1920 168 2160 128 C2400 88 2640 168 2880 128 L2880 220 L0 220 Z"/></svg></div>
@@ -746,15 +751,45 @@ footer{border-top:1px solid var(--line);padding:44px 0 182px}
   var h1=document.getElementById("holderName"), h2=document.getElementById("holderName2"), btn=document.getElementById("reserveBtn");
 
   var emailInput=document.getElementById("emailInput");
-  function updateMailto(){
+  var statusEl=document.getElementById("waitStatus");
+  function updateName(){
     var name=(nameInput.value||"").trim()||"Tapeout Builder";
     if(h1)h1.textContent=name; if(h2)h2.textContent=name;
-    var email=(emailInput&&emailInput.value||"").trim();
-    var f=FINISHES[current].label;
-    var subject=encodeURIComponent("TapeCard Waitlist — "+f);
-    var body=encodeURIComponent("Hi Ezaz,\n\nI want to join the TapeCard waitlist.\n\nName on card: "+name.toUpperCase()+"\nEmail: "+(email||"(not given)")+"\nFinish: "+f+"\n\nThanks!");
-    btn.href="mailto:ffdetrox5@gmail.com?subject="+subject+"&body="+body;
   }
+  function setStatus(msg,ok){
+    if(!statusEl)return;
+    statusEl.textContent=msg;
+    statusEl.className="wait-status "+(msg?(ok?"ok":"err"):"");
+  }
+  var sending=false;
+  btn.addEventListener("click",function(){
+    if(sending)return;
+    var name=(nameInput.value||"").trim();
+    var email=(emailInput&&emailInput.value||"").trim();
+    if(!name){ setStatus("Please add your name — it goes on the card.",false); nameInput.focus(); return; }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){ setStatus("That email doesn't look complete — check it and try again.",false); if(emailInput)emailInput.focus(); return; }
+    sending=true;
+    btn.disabled=true;
+    btn.textContent="Joining…";
+    setStatus("",true);
+    var data=new URLSearchParams();
+    data.append("entry.1117414801",name);
+    data.append("entry.1179139661",email);
+    data.append("entry.531447467",FINISHES[current].label);
+    fetch("https://docs.google.com/forms/d/e/1FAIpQLSeHaSMu5VjrM8eAbBRGc60HWoQ0lL5DXSN1Qt99qi1MQgluyg/formResponse",{
+      method:"POST",mode:"no-cors",
+      headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:data.toString()
+    }).then(function(){
+      btn.textContent="You're on the list ✓";
+      setStatus("Done — you're on the waitlist for the "+FINISHES[current].label+" finish. We'll email "+email+" when TapeCard opens.",true);
+    }).catch(function(){
+      sending=false;
+      btn.disabled=false;
+      btn.textContent="Join the waitlist";
+      setStatus("Couldn't send just now — check your connection and try again.",false);
+    });
+  });
   var cardEl=document.getElementById("card3d");
   function applyFinish(key){
     var f=FINISHES[key];
@@ -767,7 +802,6 @@ footer{border-top:1px solid var(--line);padding:44px 0 182px}
     var changed = key!==current; current=key;
     if(select)select.value=key;
     document.querySelectorAll(".finish-pick").forEach(function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-finish")===key ? "true":"false"); });
-    updateMailto();
     if(!changed || skipSpin || window.matchMedia("(prefers-reduced-motion: reduce)").matches){ applyFinish(key); return; }
     // Wise-style rise: the card lifts, spins in 3D, finish swaps mid-flight, then settles
     cardEl.classList.remove("rising"); void cardEl.offsetWidth;
@@ -782,9 +816,8 @@ footer{border-top:1px solid var(--line);padding:44px 0 182px}
     });
   });
   if(select)select.addEventListener("change",function(){ setFinish(select.value); });
-  nameInput.addEventListener("input",updateMailto);
-  if(emailInput)emailInput.addEventListener("input",updateMailto);
-  updateMailto();
+  nameInput.addEventListener("input",updateName);
+  updateName();
 
   // flip + gentle tilt
   var card=document.getElementById("card3d"), scene=document.getElementById("scene"), flipped=false;
